@@ -1,5 +1,6 @@
 import { chronology, periods, people, places, works, ideas, objects, sources } from './data.js';
 import { comparisons } from './comparisons.js';
+import { readings } from './readings.js';
 
 const galleryOrder = ['bhagur-wada','fergusson-photo','india-house-photo','cama-rana-photo','tilak-portrait','edition-1857','dhingra-document','cellular-photo'];
 const gallery = objects.filter(record => record.image).sort((a,b) => galleryOrder.indexOf(a.id) - galleryOrder.indexOf(b.id));
@@ -8,7 +9,7 @@ const sections = {
   chronology: ['THE LIFE','Chronology','Follow the record from his birth in Bhagur to his death in Bombay.','Browse by period or narrow the record by people, places and works.',chronology],
   people: ['FAMILY AND CONNECTIONS','People','Family, collaborators, critics and witnesses in the historical record.','Open a profile to see the events and sources connected with that person.',people],
   places: ['HISTORICAL GEOGRAPHY','Places','Explore the towns, institutions and sites that shaped the chronology.','Historical and present-day place names appear together where they help locate the record.',places],
-  works: ['THE READING ROOM','Works','Books, poems, plays, essays and documents, with notes on what they mean.','This is a selected bibliography. The Marathi literature index links to collected editions.',works],
+  works: ['THE READING ROOM','Works','Read summaries, then explore the original texts, translations and archival scans.','The reading links identify the language, edition and available excerpts.',[works.find(work => work.id === 'sagaras'), ...works.filter(work => work.id !== 'sagaras')]],
   ideas: ['POLITICAL AND LITERARY THOUGHT','Ideas','Trace arguments across texts and compare them with contemporary critics and later scholarship.','The date and setting of each text help explain what argument Savarkar was making.',ideas],
   compare: ['READ THE EVIDENCE SIDE BY SIDE','Compare the ideas','Choose a question and examine two records or readings together.','Each comparison links back to the texts or historical records behind it.',comparisons],
   gallery: ['PHOTOGRAPHS AND FACSIMILES','Gallery','Explore portraits, historical sites and pages from the archive.','Open an image to see it in full with its credit, licence and related records.',gallery],
@@ -138,7 +139,7 @@ function getFiltered() {
     if (selection.type && record.type !== selection.type) return false;
     const related = [...(record.people ?? []), ...(record.places ?? []), ...(record.works ?? [])]
       .map(id => [...people, ...places, ...works].find(item => item.id === id)?.title);
-    const haystack = searchText([record.title,record.date,record.summary,record.detail,record.place,record.note,record.author,record.kind,record.category,record.credit,...related].join(' '));
+    const haystack = searchText([record.title,record.date,record.summary,record.detail,record.place,record.note,record.author,record.kind,record.category,record.credit,...(record.aliases ?? []),...related].join(' '));
     return needles.every(term => haystack.includes(term));
   });
 }
@@ -161,7 +162,11 @@ function recordCard(record) {
   const date = `<div class="record-date">${escape(record.date)}${record.place ? `<span class="record-place">${escape(record.place)}</span>` : ''}</div>`;
   const body = `<div class="record-head"><h3>${escape(record.title)}</h3>${chronological || record.status ? statusBadge(record) : ''}</div>
     <p>${escape(record.summary)}</p>`;
-  const foot = `<div class="record-foot"><button class="detail-button" type="button" data-record="${record.id}" aria-label="Read record for ${escape(record.title)}">Read record</button>${citationButtons(record)}</div>`;
+  const actions = active === 'works'
+    ? `<button class="pill read-work" type="button" data-record="${record.id}" data-reading aria-label="Read work: ${escape(record.title)}">Read work</button>
+       <button class="detail-button" type="button" data-record="${record.id}" aria-label="Summary: ${escape(record.title)}">Summary</button>`
+    : `<button class="detail-button" type="button" data-record="${record.id}" aria-label="Read record for ${escape(record.title)}">Read record</button>`;
+  const foot = `<div class="record-foot">${actions}${citationButtons(record)}</div>`;
   return `<article class="record" id="record-${record.id}">${image}${date}${chronological ? `<div>${body}${foot}</div>` : body + foot}</article>`;
 }
 
@@ -200,7 +205,7 @@ function renderResults() {
     return;
   }
   const filtered = getFiltered();
-  const label = {chronology:'event',sources:'source',gallery:'image'}[active] ?? 'record';
+  const label = {chronology:'event',sources:'source',gallery:'image',works:'work'}[active] ?? 'record';
   const clear = fields.some(key => selection[key]);
   const heading = `<div class="results-bar"><span id="match-count" role="status" aria-live="polite" aria-atomic="true">${filtered.length} ${label}${filtered.length === 1 ? '' : 's'}</span><button type="button" class="reset" data-reset ${clear ? '' : 'hidden'}>Clear filters</button></div>`;
   let list;
@@ -255,7 +260,23 @@ function relatedItems(record, section) {
   return items;
 }
 
-function openRecord(record, section, trigger, imageSequence = []) {
+function workReader(record, startReading) {
+  const {summary, editions, marathiTitle, opening, stanzas} = readings[record.id];
+  return `<h3>Summary</h3><p>${escape(summary)}</p><p class="works-subtitle">${escape(record.detail)}</p>
+    <details class="reading-panel" ${startReading ? 'open' : ''}>
+      <summary>Read the work</summary>
+      ${opening ? `<blockquote class="poem-opening" lang="mr"><cite>${escape(marathiTitle)}</cite><p>${escape(opening)}</p></blockquote>` : ''}
+      <ul class="reading-editions">${editions.map(edition => `<li>
+        <a href="${escape(edition.url)}" target="_blank" rel="noopener noreferrer">${escape(edition.label)}</a>
+        <small>${escape(edition.format)}</small>
+      </li>`).join('')}</ul>
+    </details>
+    ${stanzas ? `<details class="reading-panel"><summary>Stanza-by-stanza meaning</summary>
+      <ol class="poem-stanzas">${stanzas.map(([label, meaning]) => `<li><strong>${escape(label)}</strong><p>${escape(meaning)}</p></li>`).join('')}</ol>
+    </details>` : ''}`;
+}
+
+function openRecord(record, section, trigger, imageSequence = [], startReading = false) {
   galleryRecord = section === 'gallery' ? record : null;
   if (galleryRecord) gallerySequence = imageSequence;
   const related = relatedItems(record,section).filter(([,item]) => item);
@@ -270,7 +291,7 @@ function openRecord(record, section, trigger, imageSequence = []) {
       <button type="button" class="pill" data-gallery-step="-1" ${gallerySequence.length < 2 ? 'disabled' : ''}>Previous image</button>
       <span>${gallerySequence.indexOf(record) + 1} of ${gallerySequence.length}</span>
       <button type="button" class="pill" data-gallery-step="1" ${gallerySequence.length < 2 ? 'disabled' : ''}>Next image</button>
-    </div>` : ''}<p>${escape(record.summary)}</p><p>${escape(record.detail)}</p>
+    </div>` : ''}${section === 'works' ? workReader(record, startReading) : `<p>${escape(record.summary)}</p><p>${escape(record.detail)}</p>`}
     ${record.status ? `<div class="note">${statusBadge(record)}</div>` : ''}
     <h3>Citations</h3><ol class="detail-sources">${record.refs.map(sourceLink).join('')}</ol>
     ${links}${filterLink}`, trigger);
@@ -364,7 +385,7 @@ results.addEventListener('click', event => {
   }
   if (button.dataset.record) {
     const record = sections[active][4].find(item => item.id === button.dataset.record);
-    if (record) openRecord(record,active,button);
+    if (record) openRecord(record,active,button,undefined,'reading' in button.dataset);
   }
 });
 
