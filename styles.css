@@ -220,3 +220,46 @@ dialog{border:1px solid #bfb4a0;background:var(--white);color:var(--ink);padding
 [data-theme="dark"] dialog::backdrop { background: #070d0bc9; }
 [data-theme="dark"] :is(.pill, .source-filter, .related-button, .gallery-card button, .featured-card):hover { border-color: var(--brick); }
 [data-theme="dark"] :focus-visible { outline-color: #f0c48d; }
+
+.hero h1 { font-size: clamp(3.2rem, 6.1vw, 6.15rem); }
+.top .brand { font-size: 1.16rem; }
+.read-work {
+  font-weight: 680;
+  color: var(--brick);
+  border-color: currentColor;
+}
+.read-work:hover { text-decoration: underline; }
+.reading-panel {
+  margin-top: 1rem;
+  padding: .7rem 1rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.reading-panel > summary {
+  color: var(--brick);
+  font-weight: 700;
+  cursor: pointer;
+}
+.reading-editions, .poem-stanzas {
+  padding-inline-start: 1.3rem;
+  margin: .65rem 0 .25rem;
+}
+.reading-editions li + li, .poem-stanzas li + li { margin-top: .55rem; }
+.reading-editions a { font-weight: 660; }
+.reading-editions small { display: block; color: var(--muted); }
+.poem-opening {
+  margin: .9rem 0 .75rem;
+  padding: .5rem .85rem;
+  border-inline-start: 2px solid var(--brick);
+}
+.poem-opening cite { font-size: .85rem; color: var(--muted); }
+.poem-opening p { font-size: 1.24rem; }
+@media (max-width: 760px) {
+  .hero h1 { font-size: clamp(2.65rem, 10vw, 5rem); }
+}
+@media (max-width: 380px) {
+  .top .brand { gap: .33rem; font-size: 1rem; }
+  .top .brand-mark { width: 1.6rem; height: 1.6rem; }
+  .theme-toggle { gap: .28rem; font-size: .8rem; }
+  .top-inner { column-gap: .38rem; }
+}
